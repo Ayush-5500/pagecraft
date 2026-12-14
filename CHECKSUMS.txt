@@ -1,0 +1,17 @@
+SHA-256 checksums of the Pagecraft APKs on the Releases page.
+On Windows, check one with: certutil -hashfile Pagecraft-v6.1.apk SHA256
+
+d831453716f7791a68c9468281760ab654f2c40780d6daf1482298e8674d39c0 *Pagecraft-v1.0.apk
+c3915a60c8bb77400c815d09a2c2bce0dafd091935daf04d917ce579d55594a1 *Pagecraft-v2.0.apk
+789d9ed8577f837ffef9a13230f1cbc8b92d9f00a1007a134805327828f745f3 *Pagecraft-v3.0.apk
+0ad7095ab0b94b1d08b387826110060eb97b3d8f97c1f2b1be24a02d36bebc52 *Pagecraft-v4.0.apk
+ff118921033a98323434aa800ab671321888cabc1d9c04c8b4c17571a4ffb788 *Pagecraft-v4.1.apk
+06294ee04c2bf97bea631cd73fe69cff42c193ecfecd279c799f5ee4647cc9b7 *Pagecraft-v5.1.apk
+518b7cbea99b9c09a48963aa91515294e3e397c0345d599e0842c4d1092a6d60 *Pagecraft-v5.2.apk
+0e2e0237bae57dc2c79e9f1c0ace02d2cdeb5befaddbc204f1ea252f51a338a3 *Pagecraft-v5.3.apk
+1093290ab88b98684154ee21cc163a891a07da6cc18b14ee1eeadf7e44a6c0b0 *Pagecraft-v6.0.apk
+51432041f9c7086fa86f21880077d46462a9ac7d7c726450c30782f4d9da20bf *Pagecraft-v6.1.apk
+
+All official APKs are signed by the same certificate (CN=Pagecraft).
+Certificate SHA-256: 4dc2ddc021ccc8b360623d5d031dd773bcb2ec06361c7a1cc21e9815d0d83891
+Check it with: apksigner verify --print-certs Pagecraft-v6.1.apk

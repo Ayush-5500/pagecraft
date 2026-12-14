@@ -1,0 +1,10 @@
+# Your signing key: never upload it
+*.jks
+*.keystore
+*.pem
+*.der
+# Build output
+build/
+*.apk
+*.idsig
+*.class

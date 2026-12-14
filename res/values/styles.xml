@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#F4F6FA</color>
+    <color name="bg_dark">#121418</color>
+    <color name="icon_bg">#3D5AFE</color>
+    <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">#3D5AFE</item>
+        <item name="android:colorPrimaryDark">#F4F6FA</item>
+        <item name="android:colorAccent">#3D5AFE</item>
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:statusBarColor">#F4F6FA</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">#F4F6FA</item>
+        <item name="android:windowAnimationStyle">@style/Screens</item>
+        <item name="android:alertDialogTheme">@style/Popup</item>
+    </style>
+    <style name="AppThemeDark" parent="android:Theme.Material.NoActionBar">
+        <item name="android:colorPrimary">#5B78FF</item>
+        <item name="android:colorPrimaryDark">#121418</item>
+        <item name="android:colorAccent">#7D94FF</item>
+        <item name="android:windowBackground">@color/bg_dark</item>
+        <item name="android:statusBarColor">#121418</item>
+        <item name="android:navigationBarColor">#121418</item>
+        <item name="android:windowAnimationStyle">@style/Screens</item>
+        <item name="android:alertDialogTheme">@style/PopupDark</item>
+    </style>
+    <style name="Screens" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/open_enter</item>
+        <item name="android:activityOpenExitAnimation">@anim/open_exit</item>
+        <item name="android:activityCloseEnterAnimation">@anim/close_enter</item>
+        <item name="android:activityCloseExitAnimation">@anim/close_exit</item>
+    </style>
+    <!-- pop-up boxes; values-v31 adds the frosted-glass blur behind them -->
+    <style name="Popup" parent="android:Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">#3D5AFE</item>
+    </style>
+    <style name="PopupDark" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#7D94FF</item>
+    </style>
+</resources>

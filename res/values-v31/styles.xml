@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Popup" parent="android:Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">#3D5AFE</item>
+        <item name="android:windowBlurBehindEnabled">true</item>
+        <item name="android:windowBlurBehindRadius">16dp</item>
+    </style>
+    <style name="PopupDark" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#7D94FF</item>
+        <item name="android:windowBlurBehindEnabled">true</item>
+        <item name="android:windowBlurBehindRadius">16dp</item>
+    </style>
+</resources>
