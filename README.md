@@ -14,6 +14,10 @@
 |---|---|---|
 | ![Home screen with PDF, Convert, Photos and Files sections](docs/screenshots/home-light.png) | ![Compress screen showing 12 MB to 685 KB before you save](docs/screenshots/compress.png) | ![The home screen in dark mode](docs/screenshots/home-dark.png) |
 
+| Read PDFs (new in 7.0) | Fill and write (new in 7.0) |
+|---|---|
+| ![PDF reader showing a two-page garden plan](docs/screenshots/reader.png) | ![Fill and write screen with a name, a date and two highlighted lines](docs/screenshots/fill-write.png) |
+
 | Tick many files | Put them in order | Find duplicates |
 |---|---|---|
 | ![Pagecraft's file list with three files ticked](docs/screenshots/picker.png) | ![Merge screen with numbered files and up/down buttons](docs/screenshots/merge.png) | ![Duplicate finder showing three groups of copies](docs/screenshots/duplicates.png) |
