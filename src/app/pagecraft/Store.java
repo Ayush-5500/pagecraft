@@ -54,11 +54,11 @@ final class Store {
         return n;
     }
 
-    static final int KIND_OTHER = 0, KIND_PDF = 1, KIND_PHOTO = 2, KIND_OFFICE = 3;
+    static final int KIND_OTHER = 0, KIND_PDF = 1, KIND_PHOTO = 2, KIND_OFFICE = 3, KIND_SHEET = 4, KIND_ZIP = 5;
 
     /** Photo types Pagecraft can open (some only on newer Android, some with its own decoders). */
     static final String PHOTO_EXT = "jpg|jpeg|jfif|jpe|png|webp|heic|heif|hif|avif|gif|bmp|dib|tif|tiff|dng|ico|cur|wbmp|tga|qoi|ppm|pgm|pbm|pnm";
-    static final String OFFICE_EXT = "docx|docm|dotx|doc|dot|pptx|pptm|ppsx|potx|ppt|pps|pot";
+    static final String OFFICE_EXT = "docx|docm|dotx|doc|dot|pptx|pptm|ppsx|potx|ppt|pps|pot", SHEET_EXT = "xlsx|xlsm|xls";
 
     static String ext(String name) {
         int dot = name.lastIndexOf('.');
@@ -69,8 +69,13 @@ final class Store {
         String e = ext(name);
         if (e.equals("pdf") || "application/pdf".equals(mime)) return KIND_PDF;
         if (e.matches(OFFICE_EXT)) return KIND_OFFICE;
+        if (e.matches(SHEET_EXT)) return KIND_SHEET;
+        if (e.equals("zip")) return KIND_ZIP;
         if (e.matches(PHOTO_EXT) || (mime != null && mime.startsWith("image/"))) return KIND_PHOTO;
-        if (mime != null && (mime.contains("msword") || mime.contains("powerpoint") || mime.contains("officedocument"))) return KIND_OFFICE;
+        if (mime == null || !e.isEmpty()) return KIND_OTHER; // a name that says something else wins over a vague type
+        if (mime.contains("spreadsheetml") || mime.contains("ms-excel")) return KIND_SHEET;
+        if (mime.equals("application/zip") || mime.equals("application/x-zip-compressed")) return KIND_ZIP;
+        if ((mime.contains("msword") || mime.contains("powerpoint") || mime.contains("officedocument"))) return KIND_OFFICE;
         return KIND_OTHER;
     }
 
@@ -87,6 +92,9 @@ final class Store {
             case "ppsx": return "application/vnd.openxmlformats-officedocument.presentationml.slideshow";
             case "potx": return "application/vnd.openxmlformats-officedocument.presentationml.template";
             case "ppt": case "pps": case "pot": return "application/vnd.ms-powerpoint";
+            case "xlsx": case "xlsm": return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+            case "xls": return "application/vnd.ms-excel";
+            case "zip": return "application/zip";
             case "jpg": case "jpeg": case "jfif": case "jpe": return "image/jpeg";
             case "png": return "image/png";
             case "webp": return "image/webp";
@@ -98,7 +106,10 @@ final class Store {
             case "tif": case "tiff": return "image/tiff";
             case "dng": return "image/x-adobe-dng";
             case "ico": case "cur": return "image/x-icon";
-            default: return "";
+            default: {
+                String m = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext(name));
+                return m == null ? "" : m;
+            }
         }
     }
 
@@ -118,7 +129,7 @@ final class Store {
         } catch (SecurityException e) {
             throw new IOException("This app isn't allowed to read " + name + ". Try sharing it again.");
         }
-        if (f.length() == 0) throw new IOException(name + " is empty");
+        if (f.length() == 0) throw new IOException("The file " + name + " is empty");
         return f;
     }
 
@@ -171,27 +182,41 @@ final class Store {
 
     /** Saves tmp as fileName in Download/Pagecraft (PDFs) or Pictures/Pagecraft (images). */
     static Saved save(Context c, File tmp, String fileName, String mime) throws IOException {
-        boolean img = mime.startsWith("image/");
-        String folder = img ? Environment.DIRECTORY_PICTURES : Environment.DIRECTORY_DOWNLOADS;
         Saved s = new Saved();
         s.mime = mime;
         s.size = tmp.length();
-        s.where = folder + "/" + FOLDER;
+        s.where = (mime.startsWith("image/") ? Environment.DIRECTORY_PICTURES : Environment.DIRECTORY_DOWNLOADS) + "/" + FOLDER;
         String at; // where History finds it again
+        try (InputStream in = new FileInputStream(tmp)) { at = place(c, in, s.where, fileName, mime, s); }
+        return finish(c, s, tmp, at);
+    }
+
+    /** Saves one of many files in Download/Pagecraft/sub, without listing each in History. */
+    static void saveInto(Context c, InputStream in, String sub, String fileName) throws IOException {
+        // the phone's own type for the name: with any other, it would add a second ending to the name
+        String mime = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext(fileName));
+        place(c, in, Environment.DIRECTORY_DOWNLOADS + "/" + FOLDER + (sub.isEmpty() ? "" : "/" + sub), fileName, mime == null ? "application/octet-stream" : mime, new Saved());
+    }
+
+    /** Writes a new file in a public folder; never over another one. Returns where it is and sets the name it got. */
+    private static String place(Context c, InputStream in, String folder, String fileName, String mime, Saved s) throws IOException {
         if (Build.VERSION.SDK_INT >= 29) {
             ContentResolver cr = c.getContentResolver();
             ContentValues v = new ContentValues();
             v.put(MediaStore.MediaColumns.DISPLAY_NAME, fileName);
             v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
-            v.put(MediaStore.MediaColumns.RELATIVE_PATH, folder + "/" + FOLDER);
+            v.put(MediaStore.MediaColumns.RELATIVE_PATH, folder);
             v.put(MediaStore.MediaColumns.IS_PENDING, 1);
-            Uri coll = img ? MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            Uri coll = folder.startsWith(Environment.DIRECTORY_PICTURES) ? MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
                     : MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
             Uri u = cr.insert(coll, v);
             if (u == null) throw new IOException("Couldn't save the file. Is the phone storage full?");
-            try (InputStream in = new FileInputStream(tmp); OutputStream out = cr.openOutputStream(u)) {
+            try (OutputStream out = cr.openOutputStream(u)) {
                 if (out == null) throw new IOException("Couldn't save the file");
                 copy(in, out);
+            } catch (Ui.Cancelled e) {
+                cr.delete(u, null, null);
+                throw e;
             } catch (IOException | RuntimeException e) {
                 cr.delete(u, null, null);
                 throw new IOException("Couldn't save the file. Is the phone storage full?", e);
@@ -199,26 +224,25 @@ final class Store {
             v.clear();
             v.put(MediaStore.MediaColumns.IS_PENDING, 0);
             cr.update(u, v, null, null);
-            at = u.toString();
             s.name = fileName;
             try (Cursor cur = cr.query(u, new String[]{MediaStore.MediaColumns.DISPLAY_NAME}, null, null, null)) {
                 if (cur != null && cur.moveToFirst() && !cur.isNull(0)) s.name = cur.getString(0); // Android may add " (1)"
             } catch (RuntimeException ignored) { /* keep our name */ }
-        } else {
-            File d = new File(Environment.getExternalStoragePublicDirectory(folder), FOLDER);
-            d.mkdirs();
-            File f = unique(d, fileName);
-            try (InputStream in = new FileInputStream(tmp); OutputStream out = new FileOutputStream(f)) {
-                copy(in, out);
-            } catch (IOException e) {
-                f.delete();
-                throw new IOException("Couldn't save the file. Is the phone storage full?", e);
-            }
-            MediaScannerConnection.scanFile(c, new String[]{f.getPath()}, new String[]{mime}, null);
-            at = f.getPath();
-            s.name = f.getName();
+            return u.toString();
         }
-        return finish(c, s, tmp, at);
+        File d = new File(Environment.getExternalStorageDirectory(), folder);
+        d.mkdirs();
+        File f = unique(d, fileName);
+        try (OutputStream out = new FileOutputStream(f)) {
+            copy(in, out);
+        } catch (IOException | Ui.Cancelled e) {
+            f.delete();
+            if (e instanceof Ui.Cancelled) throw (Ui.Cancelled) e;
+            throw new IOException("Couldn't save the file. Is the phone storage full?", e);
+        }
+        MediaScannerConnection.scanFile(c, new String[]{f.getPath()}, new String[]{mime}, null);
+        s.name = f.getName();
+        return f.getPath();
     }
 
     private static Saved finish(Context c, Saved s, File tmp, String at) throws IOException {
@@ -241,8 +265,20 @@ final class Store {
         return f;
     }
 
+    /** A copy of an open file that other apps may read. */
+    static Saved shareable(Context c, File f, String name) throws IOException {
+        Saved s = new Saved();
+        s.name = name;
+        s.mime = mimeFor(name);
+        s.copy = new File(new File(dir(c, "out"), UUID.randomUUID().toString().substring(0, 8)), name.replaceAll("[\\\\/:*?\"<>|]", "_"));
+        s.copy.getParentFile().mkdirs();
+        try (InputStream in = new FileInputStream(f); OutputStream out = new FileOutputStream(s.copy)) { copy(in, out); }
+        return s;
+    }
+
     static void open(Activity a, Saved s) {
         Intent i = new Intent(Intent.ACTION_VIEW);
+        if ("application/pdf".equals(s.mime)) i.setClass(a, OpenActivity.class); // straight into our own reader
         i.setDataAndType(ShareProvider.uri(a, s.copy), s.mime);
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         try {

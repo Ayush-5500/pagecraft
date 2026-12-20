@@ -81,10 +81,10 @@ final class Jobs {
         }
         try (PdfRenderer r = renderer(it.file)) {
             it.pages = r.getPageCount();
-            if (it.pages <= 0) throw new IOException(it.name + " has no pages");
+            if (it.pages <= 0) throw new IOException("The file " + it.name + " has no pages");
             return Check.OK;
         } catch (IOException e) {
-            if (!engineOk) throw new IOException(it.name + " seems damaged or isn't a real PDF");
+            if (!engineOk) throw new IOException("The file " + it.name + " seems damaged or isn't a real PDF");
         }
         // our reader understood it but the phone can't draw it: rewrite it cleanly and try again
         File fixed = Store.temp(c, "fixed.pdf");
@@ -98,8 +98,65 @@ final class Jobs {
             it.pages = r.getPageCount();
             return Check.OK;
         } catch (IOException e) {
-            throw new IOException(it.name + " can't be shown on this phone");
+            throw new IOException("The file " + it.name + " can't be shown on this phone");
         }
+    }
+
+    /**
+     * The file to draw pages from. The phone's renderer leaves out notes and filled-in form values,
+     * so for a PDF that has any this is a copy with them drawn into the pages.
+     */
+    static File shown(Context c, File f) {
+        try (PdfReader r = PdfReader.open(f, null)) {
+            if (!PdfOps.hasNotes(r)) return f;
+            List<PdfOps.PageSpec> all = allPages(java.util.Collections.singletonList(r));
+            for (PdfOps.PageSpec s : all) s.flatten = true;
+            File out = Store.temp(c, "shown.pdf");
+            PdfOps.write(all, out, null);
+            return verify(out, null, all.size()) ? out : f;
+        } catch (IOException | RuntimeException | OutOfMemoryError e) {
+            return f;
+        }
+    }
+
+    /** Any file Pagecraft can open, as a PDF. skipped counts parts that couldn't be shown. */
+    static File toPdf(Context c, Item it, int[] skipped, Ui.Progress p) throws IOException {
+        if (it.pdf) return shown(c, it.file);
+        if (it.kind == Store.KIND_PHOTO) return photoPdf(c, it, true, false);
+        app.pagecraft.pdf.OfficeLayout.Doc doc = it.kind == Store.KIND_SHEET ? app.pagecraft.pdf.Excel.read(it.file) : app.pagecraft.pdf.OfficeLayout.read(it.file);
+        if (doc.slides && doc.pages.isEmpty()) throw new IOException("This presentation has no slides to show");
+        OfficeDraw draw = new OfficeDraw();
+        File out = Store.temp(c, "office.pdf");
+        draw.pdf(doc, out, p);
+        skipped[0] += doc.skipped + draw.skipped;
+        return out;
+    }
+
+    /** Hands a PDF to Android's own print screen. The file must stay: printing goes on after this screen closes. */
+    static void print(android.app.Activity a, File pdf, String name, int pages) {
+        android.print.PrintManager m = (android.print.PrintManager) a.getSystemService(Context.PRINT_SERVICE);
+        if (m == null) { Ui.alert(a, "Can't print", "This phone has no printing. Share the PDF to another device instead."); return; }
+        m.print(name, new android.print.PrintDocumentAdapter() {
+            @Override public void onLayout(android.print.PrintAttributes old, android.print.PrintAttributes now, android.os.CancellationSignal stop, LayoutResultCallback cb, android.os.Bundle b) {
+                cb.onLayoutFinished(new android.print.PrintDocumentInfo.Builder(name).setContentType(android.print.PrintDocumentInfo.CONTENT_TYPE_DOCUMENT).setPageCount(pages).build(), !now.equals(old));
+            }
+
+            @Override public void onWrite(android.print.PageRange[] which, ParcelFileDescriptor to, android.os.CancellationSignal stop, WriteResultCallback cb) {
+                new Thread(() -> {
+                    String problem = null;
+                    try (java.io.InputStream in = new java.io.FileInputStream(pdf); OutputStream out = new FileOutputStream(to.getFileDescriptor())) {
+                        Store.copy(in, out);
+                    } catch (IOException e) {
+                        problem = "Couldn't send the file to the printer";
+                    }
+                    String failed = problem;
+                    Ui.MAIN.post(() -> {
+                        if (failed == null) cb.onWriteFinished(new android.print.PageRange[] {android.print.PageRange.ALL_PAGES});
+                        else cb.onWriteFailed(failed);
+                    });
+                }).start();
+            }
+        }, null);
     }
 
     // ---------------- photos ----------------

@@ -21,13 +21,14 @@ public final class CompressActivity extends BaseActivity {
     private static final String[] NAMES = {"Tidy", "Small", "Medium", "Strong"};
     private static final String[] DESC = {"Keeps text sharp and selectable", "Light squeeze, looks almost the same", "Good balance for sharing", "Smallest file, lower quality"};
     // level 0 (Tidy) rewrites the file without re-drawing pages; the others re-draw pages as pictures
-    private static final float[] DPI = {0, 150, 110, 75};
-    private static final int[] QUALITY = {0, 75, 60, 40};
+    static final float[] DPI = {0, 150, 110, 75};
+    static final int[] QUALITY = {0, 75, 60, 40};
     private static final int LIMIT = 4;
     /** At or below this many pages, all three levels are made for real so the sizes are exact. */
     private static final int EXACT_PAGES = 15;
 
     private Item item;
+    private File drawn; // what the phone draws from: form values and notes made part of the pages
     private LinearLayout body;
     private final long[] sizes = new long[4];
     private final File[] ready = new File[4];
@@ -69,6 +70,8 @@ public final class CompressActivity extends BaseActivity {
         int pages = it.pages;
         exact = pages <= EXACT_PAGES;
         Ui.work(this, "Working out sizes", p -> {
+            drawn = Jobs.shown(this, it.file);
+            if (drawn != it.file) own(drawn);
             for (int k = 0; k < 4; k++) {
                 p.set((exact || k == 0 ? "Trying " : "Estimating ") + NAMES[k].toLowerCase() + "…");
                 if (k == 0) {
@@ -77,10 +80,10 @@ public final class CompressActivity extends BaseActivity {
                     if (sizes[0] < it.file.length() * 0.97) ready[0] = f; else f.delete(); // not offered, so free the space now
                 } else if (exact) {
                     File f = Store.temp(this, "level" + k + ".pdf");
-                    sizes[k] = Jobs.rasterize(it.file, f, DPI[k], QUALITY[k], null);
+                    sizes[k] = Jobs.rasterize(drawn, f, DPI[k], QUALITY[k], null);
                     ready[k] = f;
                 } else {
-                    sizes[k] = Jobs.estimate(it.file, DPI[k], QUALITY[k], 5, p);
+                    sizes[k] = Jobs.estimate(drawn, DPI[k], QUALITY[k], 5, p);
                 }
             }
             return true;
@@ -162,7 +165,7 @@ public final class CompressActivity extends BaseActivity {
                 if (f == null || !f.exists()) {
                     f = Store.temp(this, "small.pdf");
                     if (k == 0) Jobs.tidy(item.file, f, item.pages);
-                    else Jobs.rasterize(item.file, f, DPI[k], QUALITY[k], p);
+                    else Jobs.rasterize(drawn, f, DPI[k], QUALITY[k], p);
                 }
                 ready[k] = null;
                 if (f.length() >= orig) throw new java.io.IOException("This PDF didn't get any smaller, so nothing was saved. It's already compact.");
@@ -208,7 +211,7 @@ public final class CompressActivity extends BaseActivity {
         for (int i = 0; i < 6; i++) {
             double t = (lo + hi) / 2;
             p.set("Searching for the right size (" + (i + 1) + " of 6)…");
-            long est = Jobs.estimate(item.file, dpi(t), quality(t), 4, p);
+            long est = Jobs.estimate(drawn, dpi(t), quality(t), 4, p);
             if (est <= target * 0.9) { best = t; lo = t; } else hi = t;
         }
         double t = best < 0 ? 0 : best;
@@ -216,7 +219,7 @@ public final class CompressActivity extends BaseActivity {
         for (int tries = 0; tries < 5; tries++) {
             p.set("Compressing (try " + (tries + 1) + ")…");
             File out = Store.temp(this, "fit.pdf");
-            Jobs.rasterize(item.file, out, dpi(t), quality(t), p);
+            Jobs.rasterize(drawn, out, dpi(t), quality(t), p);
             if (f != null) f.delete();
             f = out;
             if (f.length() <= target || t <= 0) break;

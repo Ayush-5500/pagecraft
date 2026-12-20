@@ -112,6 +112,9 @@ final class PageSignView extends View {
                 pr.left + (p.x + p.w) * pr.width(), pr.top + (p.y + p.h) * pr.height());
     }
 
+    /** On a short signature the delete button moves up, clear of the resize button. */
+    private float deleteY(RectF r) { return Math.min(r.top, r.bottom - hr * 2.5f); }
+
     @Override protected void onDraw(Canvas c) {
         if (pr.isEmpty()) return;
         c.drawRect(pr.left + 4, pr.top + 6, pr.right + 4, pr.bottom + 6, shadow);
@@ -121,10 +124,11 @@ final class PageSignView extends View {
         if (sel != null && items.contains(sel)) {
             RectF r = rectOf(sel);
             c.drawRect(r, border);
-            c.drawCircle(r.right, r.top, hr, del);
+            float ty = deleteY(r);
+            c.drawCircle(r.right, ty, hr, del);
             float k = hr * 0.4f;
-            c.drawLine(r.right - k, r.top - k, r.right + k, r.top + k, white);
-            c.drawLine(r.right - k, r.top + k, r.right + k, r.top - k, white);
+            c.drawLine(r.right - k, ty - k, r.right + k, ty + k, white);
+            c.drawLine(r.right - k, ty + k, r.right + k, ty - k, white);
             c.drawCircle(r.right, r.bottom, hr, res);
             c.drawLine(r.right - k, r.bottom - k, r.right + k, r.bottom + k, white);
         }
@@ -140,7 +144,7 @@ final class PageSignView extends View {
                 float touch = hr * 1.8f;
                 if (sel != null && items.contains(sel)) {
                     RectF r = rectOf(sel);
-                    if (Math.hypot(x - r.right, y - r.top) < touch) {
+                    if (Math.hypot(x - r.right, y - deleteY(r)) < touch) {
                         items.remove(sel);
                         sel = null;
                         invalidate();

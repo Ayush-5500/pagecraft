@@ -42,6 +42,13 @@ It has two halves:
 | `PasswordActivity` | Lock or unlock a PDF |
 | `ConvertActivity` | Convert photos, and PDF to Word or PowerPoint |
 | `OfficeActivity`, `OfficeDraw` | Word ⇄ PowerPoint, and Word or PowerPoint to PDF or JPEG. `OfficeDraw` draws pages with Android's Canvas. |
+| `ScanActivity`, `ScanCamera`, `QuadView` | The camera scanner: live edges, auto-snap, page corners, book mode |
+| `ReaderActivity`, `PagesView` | The PDF reader |
+| `EditActivity`, `EditPageView`, `Mark` | Fill & write and Black out |
+| `OpenActivity` | Takes files opened with or shared to Pagecraft |
+| `QuickActivity` | Pages per sheet, Print, Excel to PDF, Photos in a PDF |
+| `PhotoActivity` | Photo under a size, Resize, Remove location |
+| `BatchActivity`, `ZipActivity` | Many at once, and ZIP files |
 | `Heic` | Saves HEIC with the phone's own HEVC encoder (Android 9+) |
 | `Images` | Opens any supported picture, the right way up, and makes thumbnails |
 | `DupesActivity` | The duplicate finder screen |
@@ -73,6 +80,11 @@ It has two halves:
 | `DocIn`, `PptIn` | Read Word and PowerPoint 97–2003 files and turn them into .docx and .pptx, so every tool works on them |
 | `ImageIn` | Reads TIFF, TGA, QOI and PNM, which Android can't open |
 | `ImageOut` | Writes BMP, GIF, TIFF and ICO |
+| `Scan` | Finds page edges, straightens and cleans scanned photos |
+| `Fields` | Reads and fills PDF form fields |
+| `Excel` | Reads .xlsx files |
+| `Pictures`, `PhotoInfo` | Gets photos out of PDFs; finds and removes location data |
+| `Zips` | Makes and opens ZIP files, refusing unsafe names |
 | `Dupes` | Finds exact copies (size, then a hash) and look-alike photos (a small picture fingerprint). A delete can never take every copy. |
 | `Bin` | The Recycle bin: move in, restore without overwriting, replace an original safely |
 
@@ -105,6 +117,7 @@ java -cp out TestV3 out
 | `TestOffice` | Word ⇄ PowerPoint |
 | `TestLayout` | Reading what Word and PowerPoint pages look like |
 | `TestPdfText` | Taking editable text out of PDFs |
+| `TestV7` | Scanner clean-up, forms, Excel, ZIP and the other 7.0 tools |
 | `TestImageIn` | TIFF, TGA, QOI and PNM, including damaged files |
 | `make_images.py`, `make_old.ps1` | Make test pictures (needs Pillow) and old .doc/.ppt files (needs Microsoft Office) |
 

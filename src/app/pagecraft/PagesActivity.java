@@ -307,7 +307,7 @@ public final class PagesActivity extends BaseActivity {
             if (sel.isEmpty()) { Ui.toast(this, "Select at least one page"); return; }
             float dpi = highQuality ? 250 : 150;
             withStorage(() -> Ui.work(this, "Saving pictures", p -> {
-                List<File> files = Jobs.toJpegs(this, item.file, sel, dpi, p);
+                List<File> files = Jobs.toJpegs(this, Jobs.shown(this, item.file), sel, dpi, p);
                 List<Store.Saved> out = new ArrayList<>();
                 for (int k = 0; k < files.size(); k++) {
                     p.set("Saving " + (k + 1) + " of " + files.size());

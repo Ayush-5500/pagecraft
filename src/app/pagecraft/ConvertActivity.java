@@ -218,6 +218,20 @@ public final class ConvertActivity extends BaseActivity {
         return flat;
     }
 
+    /** A Word or PowerPoint file with each page as a picture. */
+    static void pictures(android.content.Context c, File pdf, File out, boolean slides, Ui.Progress p) throws IOException {
+        try (PdfRenderer r = Jobs.renderer(Jobs.shown(c, pdf)); PageDoc doc = slides ? new PptxOut(out) : new DocxOut(out)) {
+            int n = r.getPageCount();
+            for (int i = 0; i < n; i++) {
+                p.set("Page " + (i + 1) + " of " + n);
+                double[] size = Jobs.pageSize(r, i);
+                Bitmap b = Jobs.render(r, i, 0, 150);
+                doc.addPage(Images.jpeg(b, 85), size[0], size[1]);
+                b.recycle();
+            }
+        }
+    }
+
     private void toOffice() {
         Item it = items.get(0);
         String ext = slides ? "pptx" : "docx";
@@ -226,16 +240,7 @@ public final class ConvertActivity extends BaseActivity {
         Ui.work(this, "Making the file", p -> {
             File tmp = Store.temp(this, "office." + ext);
             if (text) left[0] = PdfText.convert(it.file, tmp, slides);
-            else try (PdfRenderer r = Jobs.renderer(it.file); PageDoc doc = slides ? new PptxOut(tmp) : new DocxOut(tmp)) {
-                int n = r.getPageCount();
-                for (int i = 0; i < n; i++) {
-                    p.set("Page " + (i + 1) + " of " + n);
-                    double[] size = Jobs.pageSize(r, i);
-                    Bitmap b = Jobs.render(r, i, 0, 150);
-                    doc.addPage(Images.jpeg(b, 85), size[0], size[1]);
-                    b.recycle();
-                }
-            }
+            else pictures(this, it.file, tmp, slides, p);
             return Store.save(this, tmp, it.baseName() + "." + ext, Store.mimeFor("x." + ext));
         }, s -> {
             List<Store.Saved> l = new ArrayList<>();

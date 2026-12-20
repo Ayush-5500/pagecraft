@@ -48,9 +48,11 @@ public final class PickerActivity extends BaseActivity {
     private final List<File> rows = new ArrayList<>(); // what the list shows (folders first in folder mode)
     private List<File> recent;
     private String filter = "";
-    private final LruCache<String, Bitmap> thumbs = new LruCache<String, Bitmap>(12 * 1024 * 1024) {
+    private final LruCache<String, Bitmap> thumbs = new LruCache<String, Bitmap>((int) Math.min(64L << 20, Runtime.getRuntime().maxMemory() / 8)) {
         @Override protected int sizeOf(String k, Bitmap b) { return b.getByteCount(); }
     };
+    private final java.util.Set<String> loading = new java.util.HashSet<>(); // main thread only
+    private ListView list;
     private BaseAdapter adapter;
     private TextView where, empty;
     private android.widget.Button add;
@@ -93,7 +95,7 @@ public final class PickerActivity extends BaseActivity {
         where.setPadding(0, Ui.dp(this, 4), 0, 0);
         top.addView(where);
 
-        ListView list = new ListView(this);
+        list = new ListView(this);
         list.setDivider(null);
         list.setPadding(p, 0, p, 0);
         list.setClipToPadding(false);
@@ -105,6 +107,12 @@ public final class PickerActivity extends BaseActivity {
         };
         list.setAdapter(adapter);
         list.setOnItemClickListener((parent, v, i, id) -> tap(rows.get(i)));
+        if ((take & TAKE_ANY) != 0 && multi) list.setOnItemLongClickListener((parent, v, i, id) -> {
+            File f = rows.get(i);
+            if (f == null || !f.isDirectory()) return false;
+            toggle(f); // the whole folder
+            return true;
+        });
         empty = Ui.text(this, "", 15, Ui.MUTED, false);
         empty.setGravity(Gravity.CENTER);
         empty.setPadding(p, Ui.dp(this, 40), p, 0);
@@ -135,18 +143,16 @@ public final class PickerActivity extends BaseActivity {
 
     // ---------------- data ----------------
 
-    private boolean wanted(String name) {
-        int k = Store.kind(name, null);
-        return (k == Store.KIND_PDF && (take & TAKE_PDF) != 0)
-                || (k == Store.KIND_PHOTO && (take & TAKE_PHOTO) != 0)
-                || (k == Store.KIND_OFFICE && (take & TAKE_OFFICE) != 0);
-    }
+    private boolean wanted(String name) { return takes(take, Store.kind(name, null)); }
 
     private List<String> extensions() {
         List<String> l = new ArrayList<>();
+        if ((take & TAKE_ANY) != 0) return l;
         if ((take & TAKE_PDF) != 0) l.add("pdf");
         if ((take & TAKE_PHOTO) != 0) l.addAll(Arrays.asList(Store.PHOTO_EXT.split("\\|")));
         if ((take & TAKE_OFFICE) != 0) l.addAll(Arrays.asList(Store.OFFICE_EXT.split("\\|")));
+        if ((take & TAKE_SHEET) != 0) l.addAll(Arrays.asList(Store.SHEET_EXT.split("\\|")));
+        if ((take & TAKE_ZIP) != 0) l.add("zip");
         return l;
     }
 
@@ -165,7 +171,7 @@ public final class PickerActivity extends BaseActivity {
                 args.add("%." + e);
             }
             Uri files = MediaStore.Files.getContentUri("external");
-            try (Cursor c = getContentResolver().query(files, new String[]{MediaStore.MediaColumns.DATA}, sel.toString(),
+            try (Cursor c = getContentResolver().query(files, new String[]{MediaStore.MediaColumns.DATA}, sel.length() == 0 ? null : sel.toString(),
                     args.toArray(new String[0]), MediaStore.MediaColumns.DATE_MODIFIED + " DESC")) {
                 while (c != null && c.moveToNext() && found.size() < MAX_RECENT) {
                     String path = c.getString(0);
@@ -190,7 +196,8 @@ public final class PickerActivity extends BaseActivity {
             empty.setText(recent == null ? "Looking for files…" : "No matching files found.\nTry the Folders tab or Other places.");
         } else {
             String path = folder.getPath().replace(Files.root().getPath(), "Phone");
-            where.setText("📁 " + path + (folder.equals(Files.root()) ? "" : "   (back goes up)"));
+            where.setText("📁 " + path + (folder.equals(Files.root()) ? "" : "   (back goes up)")
+                    + ((take & TAKE_ANY) != 0 && multi ? "\nPress and hold a folder to add all of it" : ""));
             File[] all = folder.listFiles();
             List<File> dirs = new ArrayList<>(), fs = new ArrayList<>();
             if (all != null) for (File f : all) {
@@ -219,6 +226,11 @@ public final class PickerActivity extends BaseActivity {
     private void tap(File f) {
         if (f == null) { folder = folder.getParentFile(); reload(); return; }
         if (f.isDirectory()) { folder = f; reload(); return; }
+        toggle(f);
+        if (!multi && !chosen.isEmpty()) done();
+    }
+
+    private void toggle(File f) {
         String k = f.getPath();
         if (chosen.containsKey(k)) chosen.remove(k);
         else {
@@ -227,7 +239,6 @@ public final class PickerActivity extends BaseActivity {
         }
         adapter.notifyDataSetChanged();
         updateAdd();
-        if (!multi && !chosen.isEmpty()) done();
     }
 
     private void updateAdd() {
@@ -274,6 +285,7 @@ public final class PickerActivity extends BaseActivity {
             ImageView iv = new ImageView(this);
             iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
             iv.setBackground(Ui.round(this, Ui.LINE, 8, 0));
+            iv.setTag(f.getPath());
             Bitmap t = thumbs.get(f.getPath());
             if (t != null) iv.setImageBitmap(t);
             else loadThumb(f);
@@ -297,7 +309,7 @@ public final class PickerActivity extends BaseActivity {
             txt.addView(Ui.text(this, sub, 12, Ui.MUTED, false));
         }
         r.addView(txt, Ui.lp(0, Ui.WRAP, 1));
-        if (f != null && f.isFile()) {
+        if (f != null && (f.isFile() || on)) {
             TextView tick = Ui.text(this, on ? "✓" : "", 16, 0xFFFFFFFF, true);
             tick.setGravity(Gravity.CENTER);
             tick.setBackground(on ? Ui.round(this, Ui.PRIMARY, 14, 0) : Ui.round(this, Ui.CARD, 14, Ui.MUTED));
@@ -313,22 +325,27 @@ public final class PickerActivity extends BaseActivity {
         switch (Store.kind(name, null)) {
             case Store.KIND_PDF: return "📕";
             case Store.KIND_OFFICE: return Store.isWord(name) ? "📘" : "📙";
+            case Store.KIND_SHEET: return "📗";
+            case Store.KIND_ZIP: return "🤐";
             default: return "📄";
         }
     }
 
+    /** Fills in just this photo's own row when it is ready: redrawing the whole list for each photo made it flicker. */
     private void loadThumb(File f) {
         String key = f.getPath();
+        if (!loading.add(key)) return; // already on its way, or this phone can't read it
         THUMBS.execute(() -> {
-            if (thumbs.get(key) != null) return;
-            try {
-                Bitmap b = Images.thumb(f, Ui.dp(this, 96));
-                if (b == null) return;
-                runOnUiThread(() -> {
-                    thumbs.put(key, b);
-                    if (!isDestroyed()) adapter.notifyDataSetChanged();
-                });
-            } catch (Exception | OutOfMemoryError ignored) { /* no thumbnail */ }
+            if (isDestroyed()) return;
+            Bitmap b;
+            try { b = Images.thumb(f, Ui.dp(this, 56)); } catch (RuntimeException | OutOfMemoryError e) { return; /* no thumbnail */ }
+            if (b == null) return;
+            runOnUiThread(() -> {
+                loading.remove(key);
+                thumbs.put(key, b);
+                ImageView iv = list.findViewWithTag(key);
+                if (iv != null) iv.setImageBitmap(b);
+            });
         });
     }
 }

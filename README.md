@@ -2,12 +2,12 @@
 
 *Made by **[Ayush](https://github.com/Ayush-5500)** · [@Ayush-5500](https://github.com/Ayush-5500)*
 
-**An offline PDF and document toolkit for Android.** Merge, compress, sign, split and lock PDFs. Convert between PDF, Word, PowerPoint and photos. Find duplicate files. Everything happens on your phone: the app has no internet permission, so your files can't leave the phone.
+**An offline PDF and document toolkit for Android.** Scan paper, read, fill, sign, merge, compress and lock PDFs. Convert between PDF, Word, PowerPoint and photos. Find duplicate files. Everything happens on your phone: the app has no internet permission, so your files can't leave the phone.
 
 ![Platform: Android](https://img.shields.io/badge/platform-Android%208%2B-3ddc84)
 ![Works offline](https://img.shields.io/badge/works-100%25%20offline-5b4be8)
 ![No ads, no tracking](https://img.shields.io/badge/ads-none-ff6b8b)
-![Latest: v6.1](https://img.shields.io/badge/latest-v6.1-orange)
+![Latest: v7.0](https://img.shields.io/badge/latest-v7.0-orange)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
 | Home | Compress | Dark mode |
@@ -24,12 +24,20 @@
 
 ## Download
 
-- **Latest:** open [Releases](../../releases/latest) and download **Pagecraft-v6.1.apk**.
-- **Older versions:** every version from 1.0 to 6.1 is kept on the [Releases](../../releases) page. What changed in each one is in the [changelog](CHANGELOG.md).
+- **Latest:** open [Releases](../../releases/latest) and download **Pagecraft-v7.0.apk**.
+- **Older versions:** every version from 1.0 to 7.0 is kept on the [Releases](../../releases) page. What changed in each one is in the [changelog](CHANGELOG.md).
 
 Every version is signed with the same key, so a newer APK installs over an older one and keeps your saved signatures and settings.
 
 ## Features
+
+**New in 7.0**
+- **Scan:** paper or an open book into a PDF with the camera. Edges are found, pages straightened and cleaned.
+- **Read PDF:** zoom, night mode, search the whole file, reopens where you stopped.
+- **Fill & write:** forms, text, ticks, dates, highlighter, underline, pen and notes. **Black out** removes private details for good.
+- **Open with Pagecraft** from WhatsApp, Chrome or any app.
+- **Many at once**, **Pages per sheet**, **Print**, **Excel to PDF**, **Photos in a PDF**.
+- **Photo under a size**, **Resize photos** (passport, signature), **Remove location**, **ZIP files**.
 
 **PDF tools**
 - **Merge:** join PDFs and photos into one PDF. Put them in order with ▲ ▼ before saving. Rotate and crop photos, or turn on clean scan for paper photos.
@@ -68,13 +76,13 @@ Every version is signed with the same key, so a newer APK installs over an older
 
 ## Install on Android, step by step
 
-1. On your phone, open [Releases](../../releases/latest) and tap **Pagecraft-v6.1.apk** to download it.
+1. On your phone, open [Releases](../../releases/latest) and tap **Pagecraft-v7.0.apk** to download it.
 2. Open the downloaded file. If Android asks, allow installing apps from your browser or file manager. This is needed once.
 3. Tap **Install**, then **Open**.
 4. The first time you open it, Pagecraft asks you to draw your signature. You can skip this and do it later.
 5. When you first pick files, it asks for **All files access**. Allow it so you can tick many files at once and use Duplicates. If you say no, the phone's own file picker is used instead.
 
-Needs Android 8.0 or newer. It was tested on Android 14, and the owner uses it on Android 16 and 17.
+Needs Android 8.0 or newer. It was tested on an Android 14 emulator. Version 7.0 has not been tried on a real phone yet, so the scanner camera especially may need fixes.
 
 ## Build it yourself
 
@@ -87,9 +95,9 @@ No Android Studio, Gradle or libraries are needed. Everything, including the PDF
    ```
 3. Build from PowerShell in this folder:
    ```powershell
-   .\build.ps1 -KeyStore "C:\path\to\pagecraft.jks" -KsPass "<your password>" -VersionCode 10 -VersionName "6.1"
+   .\build.ps1 -KeyStore "C:\path\to\pagecraft.jks" -KsPass "<your password>" -VersionCode 11 -VersionName "7.0"
    ```
-   The app appears as `Pagecraft_v6.1.apk`. If your JDK or SDK is somewhere else, add `-Jdk` and `-Sdk`.
+   The app appears as `Pagecraft_v7.0.apk`. If your JDK or SDK is somewhere else, add `-Jdk` and `-Sdk`.
 
 An APK you build has a different key from the official releases, so it installs as an update only over your own builds. To release a new version, raise `-VersionCode`.
 
@@ -120,7 +128,8 @@ More detail:
 - Converted Word and PowerPoint pages look close to the original, but not identical. Charts, footnotes and SmartArt are not drawn.
 - "Editable text" from a PDF leaves out pictures. Scanned PDFs have no text to take out.
 - Password-protected .doc and .ppt files are not supported.
-- Tested on the Android 14 emulator and the owner's own phones. Some phone brands change the unlock prompt or the screen animations.
+- Curved book pages are not flattened by Scan.
+- Tested on the Android 14 emulator; 7.0 not yet on a real phone. Some phone brands change the unlock prompt or the screen animations.
 
 ## Contributing
 

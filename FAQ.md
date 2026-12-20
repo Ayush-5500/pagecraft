@@ -18,6 +18,8 @@
 
 **Why does it ask for my fingerprint?** Before your signature is used, and before files are deleted or replaced. Android checks it, and Pagecraft never sees your fingerprint. If your phone has no screen lock, Pagecraft asks you to make a PIN just for the app.
 
+**Why does it ask for the camera?** Only for **Scan**. If you say no, everything else still works.
+
 **How do I update?** Download the newer APK from [Releases](../../releases) and install it over the old one. Your signatures and settings stay.
 
 **Can I go back to an older version?** Android won't install an older version over a newer one. Uninstall first, but that removes your saved signatures and settings. Your saved files and the Recycle bin stay.

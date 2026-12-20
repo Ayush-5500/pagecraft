@@ -42,9 +42,16 @@ public class BaseActivity extends Activity {
         themeDark = Ui.dark;
         super.onCreate(b);
         Ui.bars(this);
-        List<Item> given = Item.get(getIntent());
+        // files named by another app must never be taken over: they would be deleted afterwards
+        List<Item> given = openToOthers() || getIntent().getBooleanExtra("keep", false) ? null : Item.get(getIntent());
         if (given != null) for (Item it : given) owned.add(it.file);
     }
+
+    /** True for the screens other apps can start. */
+    boolean openToOthers() { return false; }
+
+    /** A temporary file to delete when this screen closes. */
+    void own(File f) { owned.add(f); }
 
     @Override protected void onResume() {
         super.onResume();
@@ -142,6 +149,18 @@ public class BaseActivity extends Activity {
             mimes.add("application/vnd.openxmlformats-officedocument.wordprocessingml.document");
             mimes.add("application/vnd.openxmlformats-officedocument.presentationml.presentation");
         }
+        if ((take & TAKE_SHEET) != 0) {
+            mimes.add("application/vnd.ms-excel");
+            mimes.add("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        }
+        if ((take & TAKE_ZIP) != 0) {
+            mimes.add("application/zip");
+            mimes.add("application/x-zip-compressed");
+        }
+        if ((take & TAKE_ANY) != 0) {
+            mimes.clear();
+            mimes.add("*/*");
+        }
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType(mimes.size() == 1 ? mimes.get(0) : "*/*");
@@ -159,7 +178,7 @@ public class BaseActivity extends Activity {
     }
 
     /** Copies files in and makes every PDF usable (asks for passwords). cb gets the ready items. */
-    static final int TAKE_PDF = 1, TAKE_PHOTO = 2, TAKE_OFFICE = 4;
+    static final int TAKE_PDF = 1, TAKE_PHOTO = 2, TAKE_OFFICE = 4, TAKE_SHEET = 8, TAKE_ZIP = 16, TAKE_ANY = 32;
 
     void load(List<Uri> uris, boolean allowPhotos, Consumer<List<Item>> cb) {
         load(uris, TAKE_PDF | (allowPhotos ? TAKE_PHOTO : 0), cb);
@@ -173,15 +192,15 @@ public class BaseActivity extends Activity {
                 String name = Store.displayName(this, u);
                 p.set("Opening " + name);
                 int kind = Store.kind(name, Store.mime(this, u, name));
-                boolean ok = (kind == Store.KIND_PDF && (take & TAKE_PDF) != 0)
-                        || (kind == Store.KIND_PHOTO && (take & TAKE_PHOTO) != 0)
-                        || (kind == Store.KIND_OFFICE && (take & TAKE_OFFICE) != 0);
-                if (!ok) throw new java.io.IOException(name + " can't be used here. " + wanted(take));
+                if (!takes(take, kind)) throw new java.io.IOException("The file " + name + " can't be used here. " + wanted(take));
                 File f = Store.copyIn(this, u, name);
                 owned.add(f);
-                if (kind == Store.KIND_PHOTO && !Images.readable(f)) throw new java.io.IOException(name + " is a photo type this phone can't read");
+                if (kind == Store.KIND_PHOTO && !Images.readable(f)) {
+                    if ((take & TAKE_ANY) == 0) throw new java.io.IOException("The file " + name + " is a photo type this phone can't read");
+                    kind = Store.KIND_OTHER;
+                }
                 Item it = new Item(f, name, kind == Store.KIND_PDF);
-                it.office = kind == Store.KIND_OFFICE;
+                it.kind = kind;
                 if ("file".equals(u.getScheme())) it.source = u.getPath();
                 items.add(it);
             }
@@ -192,11 +211,39 @@ public class BaseActivity extends Activity {
         }), () -> cb.accept(new ArrayList<>()));
     }
 
+    static boolean takes(int take, int kind) {
+        return (take & TAKE_ANY) != 0 || (kind == Store.KIND_PDF && (take & TAKE_PDF) != 0)
+                || (kind == Store.KIND_PHOTO && (take & TAKE_PHOTO) != 0)
+                || (kind == Store.KIND_OFFICE && (take & TAKE_OFFICE) != 0)
+                || (kind == Store.KIND_SHEET && (take & TAKE_SHEET) != 0)
+                || (kind == Store.KIND_ZIP && (take & TAKE_ZIP) != 0);
+    }
+
+    /** Asks which of these tools to open. closed runs when the person backs out; may be null. */
+    void choose(List<ToolList.Tool> options, List<Item> items, boolean keep, Runnable closed) {
+        String[] labels = new String[options.size()];
+        for (int k = 0; k < labels.length; k++) labels[k] = options.get(k).icon + "  " + options.get(k).title;
+        AlertDialog.Builder b = new AlertDialog.Builder(this).setTitle("What do you want to do?")
+                .setItems(labels, (d, w) -> startActivity(toolIntent(options.get(w), items).putExtra("keep", keep)))
+                .setNegativeButton("Cancel", (d, w) -> { if (closed != null) closed.run(); });
+        if (closed != null) b.setOnCancelListener(d -> closed.run());
+        b.show();
+    }
+
+    Intent toolIntent(ToolList.Tool t, List<Item> items) {
+        Intent i = new Intent(this, t.screen);
+        if (t.mode != null) i.putExtra("mode", t.mode);
+        if (items != null) Item.put(i, items);
+        return i;
+    }
+
     private static String wanted(int take) {
         List<String> l = new ArrayList<>();
         if ((take & TAKE_PDF) != 0) l.add("PDFs");
         if ((take & TAKE_PHOTO) != 0) l.add("photos");
         if ((take & TAKE_OFFICE) != 0) l.add("Word or PowerPoint files");
+        if ((take & TAKE_SHEET) != 0) l.add("Excel files");
+        if ((take & TAKE_ZIP) != 0) l.add("ZIP files");
         return "This tool takes " + TextUtils.join(" or ", l) + ".";
     }
 
@@ -291,6 +338,8 @@ public class BaseActivity extends Activity {
                 .setNeutralButton("Cancel", null).show();
     }
 
+    void showSaved(Store.Saved s, String note) { showSaved(java.util.Collections.singletonList(s), note); }
+
     /** "Saved" dialog with Open and Share. */
     void showSaved(List<Store.Saved> saved, String note) {
         if (isFinishing() || isDestroyed() || saved.isEmpty()) return;
@@ -308,6 +357,40 @@ public class BaseActivity extends Activity {
         if (saved.size() == 1) b.setNegativeButton("Done", null);
         b.show();
     }
+
+    /** The usual screen: a title and one scrolling column, which is returned. */
+    LinearLayout column(String title) {
+        LinearLayout col = Ui.box(this, true);
+        col.setBackgroundColor(Ui.BG);
+        col.addView(Ui.header(this, title));
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        LinearLayout body = Ui.box(this, true);
+        int p = Ui.dp(this, 16);
+        body.setPadding(p, 0, p, p);
+        sv.addView(body);
+        col.addView(sv, Ui.lp(Ui.MATCH, 0, 1));
+        setContentView(col);
+        return body;
+    }
+
+    void info(LinearLayout into, String name, String about) {
+        LinearLayout c = Ui.card(this);
+        c.addView(Ui.text(this, name, 16, Ui.TEXT, true));
+        c.addView(Ui.text(this, about, 14, Ui.MUTED, false));
+        into.addView(c, Ui.margins(this, Ui.MATCH, Ui.WRAP, 0, 0, 0, 0, 12));
+    }
+
+    void note(LinearLayout into, String s) {
+        android.widget.TextView t = Ui.text(this, s, 14, Ui.MUTED, false);
+        t.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 12));
+        into.addView(t);
+    }
+
+    void button(LinearLayout into, String s, boolean primary, Runnable r) {
+        into.addView(Ui.button(this, s, primary, v -> r.run()), Ui.margins(this, Ui.MATCH, Ui.WRAP, 0, 0, 8, 0, 0));
+    }
+
+    static String count(int n, String what) { return n + " " + what + (n == 1 ? "" : "s"); }
 
     static String stamp() {
         return new java.text.SimpleDateFormat("yyyy-MM-dd HH.mm", java.util.Locale.US).format(new java.util.Date());

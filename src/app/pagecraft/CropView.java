@@ -15,13 +15,25 @@ final class CropView extends View {
     private final float[] c; // left, top, right, bottom fractions
     private final RectF ir = new RectF();
     private final Paint frame = new Paint(Paint.ANTI_ALIAS_FLAG), dim = new Paint(), knob = new Paint(Paint.ANTI_ALIAS_FLAG), img = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private final float ratio; // of the frame, width to height in pixels; 0 = any
     private int grab = -1; // 0..3 corners, 4 = whole frame
     private float lastX, lastY;
 
-    CropView(Context ctx, Bitmap bmp, float[] crop) {
+    CropView(Context ctx, Bitmap bmp, float[] crop) { this(ctx, bmp, crop, 0); }
+
+    /** With a ratio the frame always keeps that shape. */
+    CropView(Context ctx, Bitmap bmp, float[] crop, float ratio) {
         super(ctx);
         this.bmp = bmp;
+        this.ratio = ratio;
         c = crop == null ? new float[]{0, 0, 1, 1} : crop.clone();
+        if (ratio > 0) { // the biggest frame of that shape, in the middle
+            float w = Math.min(1, ratio * bmp.getHeight() / bmp.getWidth()), h = Math.min(1, bmp.getWidth() / ratio / bmp.getHeight());
+            c[0] = (1 - w) / 2;
+            c[1] = (1 - h) / 2;
+            c[2] = c[0] + w;
+            c[3] = c[1] + h;
+        }
         frame.setStyle(Paint.Style.STROKE);
         frame.setStrokeWidth(Ui.dp(ctx, 2));
         frame.setColor(0xFFFFFFFF);
@@ -94,6 +106,13 @@ final class CropView extends View {
                     dx = Math.max(-c[0], Math.min(1 - c[2], dx));
                     dy = Math.max(-c[1], Math.min(1 - c[3], dy));
                     c[0] += dx; c[2] += dx; c[1] += dy; c[3] += dy;
+                } else if (ratio > 0) {
+                    boolean left = grab == 0 || grab == 2, up = grab < 2;
+                    float ax = left ? c[2] : c[0], ay = up ? c[3] : c[1], shape = ratio * bmp.getHeight() / bmp.getWidth(); // as fractions
+                    float w = Math.max(left ? ax - fx : fx - ax, (up ? ay - fy : fy - ay) * shape);
+                    w = Math.max(Math.min(0.1f, shape * 0.1f), Math.min(w, Math.min(left ? ax : 1 - ax, (up ? ay : 1 - ay) * shape)));
+                    if (left) c[0] = ax - w; else c[2] = ax + w;
+                    if (up) c[1] = ay - w / shape; else c[3] = ay + w / shape;
                 } else {
                     if (grab == 0 || grab == 2) c[0] = Math.min(fx, c[2] - min); else c[2] = Math.max(fx, c[0] + min);
                     if (grab == 0 || grab == 1) c[1] = Math.min(fy, c[3] - min); else c[3] = Math.max(fy, c[1] + min);

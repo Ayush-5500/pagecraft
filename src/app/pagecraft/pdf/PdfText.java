@@ -1,6 +1,5 @@
 package app.pagecraft.pdf;
 
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -59,6 +58,7 @@ public final class PdfText {
     private static final class Line {
         final StringBuilder text = new StringBuilder();
         final List<Integer> style = new ArrayList<>(); // per char: 1 bold, 2 italic
+        final List<double[]> at = new ArrayList<>();   // per char: left, bottom, right, top on the page
         double start, end, across, size, lastAt;
     }
 
@@ -83,22 +83,15 @@ public final class PdfText {
 
         Reading(PdfReader r) { this.r = r; }
 
-        Office.Section page(PdfReader.Page page) throws IOException {
+        Office.Section page(PdfReader.Page page) throws IOException { return section(lines(page)); }
+
+        List<Line> lines(PdfReader.Page page) throws IOException {
             lines = new ArrayList<>();
             line = null;
             forms = 0;
             Object res = page.dict.containsKey("Resources") ? page.dict.get("Resources") : page.inherited.get("Resources");
-            Object c = Pdf.resolve(page.dict.get("Contents"));
-            ByteArrayOutputStream all = new ByteArrayOutputStream();
-            for (Object part : c instanceof List ? (List<?>) c : Collections.singletonList(c)) {
-                Object s = Pdf.resolve(part);
-                if (!(s instanceof Pdf.Stream)) continue;
-                byte[] d = Pdf.decode((Pdf.Stream) s);
-                all.write(d, 0, d.length);
-                all.write('\n');
-            }
-            run(all.toByteArray(), Pdf.dict(res), new State(), 0);
-            return section(lines);
+            run(PdfOps.contents(page.dict), Pdf.dict(res), new State(), 0);
+            return lines;
         }
 
         private void run(byte[] data, Pdf.Dict res, State st, int depth) throws IOException {
@@ -211,6 +204,10 @@ public final class PdfText {
             double x = m[4] + st.rise * m[2], y = m[5] + st.rise * m[3];
             double at = x * dx + y * dy, across = y * dx - x * dy;
             double end = at + advance * along;
+            double ax = dx * advance * along, ay = dy * advance * along, ux = m[2] * st.size, uy = m[3] * st.size; // along the letter, and up it
+            double x0 = x - 0.2 * ux, y0 = y - 0.2 * uy, x1 = x + 0.85 * ux, y1 = y + 0.85 * uy;
+            double[] box = {Math.min(x0, x1) + Math.min(0, ax), Math.min(y0, y1) + Math.min(0, ay),
+                    Math.max(x0, x1) + Math.max(0, ax), Math.max(y0, y1) + Math.max(0, ay)};
             boolean blank = s.trim().isEmpty() || s.equals("\u00a0");
             if (line == null || Math.abs(across - line.across) > 0.5 * Math.max(size, line.size) || at < line.start - 2 * size) {
                 if (blank) return;
@@ -222,24 +219,94 @@ public final class PdfText {
             } else {
                 // the same letter drawn again on top of itself is a fake bold or a shadow
                 if (Math.abs(at - line.lastAt) < 0.1 * size && line.text.toString().endsWith(s)) return;
-                if (at - line.end > 0.2 * size && !blank) add(" ", style);
+                if (at - line.end > 0.2 * size && !blank) add(" ", style, box);
                 if (size > line.size && line.text.length() < 3) line.size = size; // a small bullet before the text
             }
-            add(blank ? " " : s, style);
+            add(blank ? " " : s, style, box);
             line.lastAt = at;
             line.end = end;
         }
 
-        private void add(String s, int style) {
+        private void add(String s, int style, double[] box) {
             for (int i = 0; i < s.length(); i++) {
                 char c = s.charAt(i);
                 if (c < 32 || c >= 0xfffe) continue;
                 if (c == ' ' && (line.text.length() == 0 || line.text.charAt(line.text.length() - 1) == ' ')) continue;
                 line.text.append(c);
                 line.style.add(style);
+                line.at.add(box);
                 chars++;
             }
         }
+    }
+
+    // ---------------- finding text on the page ----------------
+
+    /** A line of text and where each of its letters is: left, top, right, bottom as fractions of the page as shown. */
+    public static final class Words {
+        public final String text;
+        public final float[][] at;
+
+        private Words(Line l, double[] box, int rot) {
+            text = l.text.toString();
+            at = new float[l.at.size()][];
+            for (int i = 0; i < at.length; i++) {
+                double[] a = l.at.get(i), p = PdfOps.unmap(box, rot, a[0], a[1]), q = PdfOps.unmap(box, rot, a[2], a[3]);
+                at[i] = new float[] {(float) Math.min(p[0], q[0]), (float) Math.min(p[1], q[1]), (float) Math.max(p[0], q[0]), (float) Math.max(p[1], q[1])};
+            }
+        }
+    }
+
+    /** The text of one page, line by line; empty for a scan or a page that can't be read. */
+    public static List<Words> words(PdfReader r, int page) {
+        List<Words> out = new ArrayList<>();
+        try {
+            PdfReader.Page p = r.pages.get(page);
+            Pdf.Dict d = new Pdf.Dict(p.inherited);
+            d.putAll(p.dict);
+            double[] box = PdfOps.box(d);
+            int rot = PdfOps.norm(Pdf.intOf(d.get("Rotate"), 0));
+            for (Line l : new Reading(r).lines(p)) if (l.text.length() > 0) out.add(new Words(l, box, rot));
+        } catch (IOException | RuntimeException | StackOverflowError e) {
+            // nothing to find on this page
+        }
+        return out;
+    }
+
+    /** Where the words are found: one entry for each match, holding a box for each line it touches. Capitals and extra spaces don't matter. */
+    public static List<List<float[]>> find(List<Words> page, String what) {
+        StringBuilder all = new StringBuilder();
+        List<float[]> at = new ArrayList<>(); // null between lines
+        for (Words w : page) {
+            for (int i = 0; i < w.text.length(); i++) {
+                char c = Character.toLowerCase(w.text.charAt(i));
+                all.append(c == '\u00a0' ? ' ' : c);
+                at.add(w.at[i]);
+            }
+            if (all.charAt(all.length() - 1) != ' ') {
+                all.append(' ');
+                at.add(null);
+            }
+        }
+        StringBuilder q = new StringBuilder();
+        for (char c : what.trim().replaceAll("\\s+", " ").toCharArray()) q.append(Character.toLowerCase(c));
+        List<List<float[]>> out = new ArrayList<>();
+        if (q.length() == 0) return out;
+        for (int i = all.indexOf(q.toString()); i >= 0; i = all.indexOf(q.toString(), i + q.length())) {
+            List<float[]> boxes = new ArrayList<>();
+            float[] box = null;
+            for (int k = i; k < i + q.length(); k++) {
+                float[] a = at.get(k);
+                if (a == null) { box = null; continue; }
+                if (box == null || a[1] >= box[3] || a[3] <= box[1]) boxes.add(box = a.clone());
+                else {
+                    box[0] = Math.min(box[0], a[0]); box[1] = Math.min(box[1], a[1]);
+                    box[2] = Math.max(box[2], a[2]); box[3] = Math.max(box[3], a[3]);
+                }
+            }
+            if (!boxes.isEmpty()) out.add(boxes);
+        }
+        return out;
     }
 
     // ---------------- lines into paragraphs ----------------
@@ -544,7 +611,7 @@ public final class PdfText {
         return m;
     }
 
-    private static double[] times(double[] a, double[] b) {
+    static double[] times(double[] a, double[] b) {
         return new double[] {
                 a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3],
                 a[2] * b[0] + a[3] * b[2], a[2] * b[1] + a[3] * b[3],

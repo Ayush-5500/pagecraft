@@ -1,8 +1,6 @@
 package app.pagecraft;
 
-import android.app.AlertDialog;
 import android.content.Intent;
-import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
@@ -13,7 +11,7 @@ import android.widget.TextView;
 import java.util.ArrayList;
 import java.util.List;
 
-/** The start screen: a grid of tools. Also receives files shared from other apps. */
+/** The start screen: a grid of tools. */
 public final class HomeActivity extends BaseActivity {
     private String shownLayout = "";
 
@@ -21,8 +19,7 @@ public final class HomeActivity extends BaseActivity {
         super.onCreate(b);
         Ui.WORKER.execute(() -> Store.cleanup(getApplicationContext()));
         refresh();
-        boolean shared = handleShared(getIntent());
-        if (b == null && !shared && !Signs.setupDone(this)) {
+        if (b == null && !Signs.setupDone(this)) {
             Intent i = new Intent(this, DrawSignActivity.class);
             i.putExtra("first", true);
             startActivity(i);
@@ -36,10 +33,7 @@ public final class HomeActivity extends BaseActivity {
         if (!isFinishing() && !layoutKey().equals(shownLayout)) refresh(); // tools were reordered in Settings
     }
 
-    @Override protected void onNewIntent(Intent i) {
-        super.onNewIntent(i);
-        handleShared(i);
-    }
+    @Override boolean openToOthers() { return true; }
 
     private String layoutKey() {
         StringBuilder k = new StringBuilder();
@@ -151,7 +145,7 @@ public final class HomeActivity extends BaseActivity {
         if (t.parts == null) startActivity(toolIntent(t, null));
         else if (t.id.equals("pictures")) pickFor(t, TAKE_PHOTO);
         else if (t.id.equals("pdfword") || t.id.equals("pdfslides")) pickFor(t, TAKE_OFFICE);
-        else choose(java.util.Arrays.asList(t.parts), null);
+        else choose(java.util.Arrays.asList(t.parts), null, false, null);
     }
 
     /** One tile both ways: the files picked decide between "from a PDF" (first part) and "to a PDF" (second). */
@@ -168,72 +162,5 @@ public final class HomeActivity extends BaseActivity {
                 else Ui.alert(this, "Photos, or one PDF", "Pick one PDF to turn into pictures, or only photos to turn into a PDF.");
             });
         });
-    }
-
-    private void choose(List<ToolList.Tool> options, List<Item> items) {
-        String[] labels = new String[options.size()];
-        for (int k = 0; k < labels.length; k++) labels[k] = options.get(k).icon + "  " + options.get(k).title;
-        new AlertDialog.Builder(this).setTitle("What do you want to do?")
-                .setItems(labels, (d, w) -> startActivity(toolIntent(options.get(w), items)))
-                .setNegativeButton("Cancel", null).show();
-    }
-
-    private Intent toolIntent(ToolList.Tool t, List<Item> items) {
-        Intent i = new Intent(this, t.screen);
-        if (t.mode != null) i.putExtra("mode", t.mode);
-        if (items != null) Item.put(i, items);
-        return i;
-    }
-
-    // ---------------- files shared from other apps ----------------
-
-    private boolean handleShared(Intent in) {
-        if (in == null || in.getAction() == null) return false;
-        List<Uri> uris = new ArrayList<>();
-        String act = in.getAction();
-        if (Intent.ACTION_SEND.equals(act)) {
-            Uri u = in.getParcelableExtra(Intent.EXTRA_STREAM);
-            if (u != null) uris.add(u);
-        } else if (Intent.ACTION_SEND_MULTIPLE.equals(act)) {
-            ArrayList<Uri> l = in.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
-            if (l != null) uris.addAll(l);
-        } else if (Intent.ACTION_VIEW.equals(act) && in.getData() != null) {
-            uris.add(in.getData());
-        }
-        in.setAction(null); // don't handle it again when the screen is rebuilt
-        if (uris.isEmpty()) return false;
-        load(uris, TAKE_PDF | TAKE_PHOTO | TAKE_OFFICE, items -> {
-            if (!items.isEmpty()) chooseTool(items);
-        });
-        return true;
-    }
-
-    private void chooseTool(List<Item> items) {
-        int pdfs = 0, photos = 0, office = 0;
-        for (Item it : items) {
-            if (it.pdf) pdfs++;
-            else if (it.office) office++;
-            else photos++;
-        }
-        int n = items.size();
-        List<ToolList.Tool> options = new ArrayList<>();
-        List<ToolList.Tool> all = new ArrayList<>();
-        for (ToolList.Tool t : ToolList.ordered(this)) all.addAll(t.parts == null ? java.util.Collections.singletonList(t) : java.util.Arrays.asList(t.parts));
-        for (ToolList.Tool t : all) {
-            boolean fits;
-            if (office > 0) fits = office == n && n == 1
-                    && (t.takes & (Store.isWord(items.get(0).name) ? ToolList.TAKES_WORD : ToolList.TAKES_SLIDES)) != 0;
-            else if (photos == n) fits = (t.takes & ToolList.TAKES_PHOTOS) != 0;
-            else if (pdfs == n && n == 1) fits = (t.takes & (ToolList.TAKES_PDF | ToolList.TAKES_PDFS)) != 0;
-            else fits = (t.takes & ToolList.TAKES_PDFS) != 0 && (photos == 0 || (t.takes & ToolList.TAKES_PHOTOS) != 0);
-            if (fits) options.add(t);
-        }
-        if (options.isEmpty()) {
-            Ui.alert(this, "Pick one file", office > 0
-                    ? "Word and PowerPoint files are converted one at a time. Share just one."
-                    : "Most tools work on one PDF at a time. To join several files, use Merge PDFs.");
-            return;
-        }
-        choose(options, items);
     }
 }

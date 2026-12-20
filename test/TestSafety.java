@@ -25,17 +25,19 @@ public class TestSafety {
                 while (m.find()) found.merge(p.getFileName().toString(), 1, Integer::sum);
             }
         }
-        Map<String, Integer> checked = new TreeMap<>(Map.of(
-                "BaseActivity.java", 1,      // private copies in the cache
-                "Bin.java", 6,              // the Recycle bin: moves, restores, and delete-for-good inside it
-                "BinActivity.java", 1,       // Bin.destroy, after two yeses
-                "DupesActivity.java", 1,     // Bin.put: ticked, confirmed, unlocked
-                "CompressActivity.java", 4,  // temporary outputs
-                "Office.java", 2,            // temporary rebuilt copies
-                "OfficeLayout.java", 1,      // temporary rebuilt copy
-                "SignaturesActivity.java", 1, // calls Signs.delete, after asking
-                "Signs.java", 1,             // the app's own signature pictures
-                "Store.java", 8));           // the app's folders, temp files, and new files it has just made
+        Map<String, Integer> checked = new TreeMap<>(Map.ofEntries(
+                Map.entry("BaseActivity.java", 1), // private copies in the cache
+                Map.entry("Bin.java", 6), // the Recycle bin: moves, restores, and delete-for-good inside it
+                Map.entry("BinActivity.java", 1), // Bin.destroy, after two yeses
+                Map.entry("DupesActivity.java", 1), // Bin.put: ticked, confirmed, unlocked
+                Map.entry("CompressActivity.java", 4), // temporary outputs
+                Map.entry("Office.java", 2), // temporary rebuilt copies
+                Map.entry("OfficeLayout.java", 1), // temporary rebuilt copy
+                Map.entry("SignaturesActivity.java", 1), // calls Signs.delete, after asking
+                Map.entry("Signs.java", 1), // the app's own signature pictures
+                Map.entry("Store.java", 9), // the app's folders, temp files, and new files it has just made
+                Map.entry("ScanActivity.java", 3), // its own photos and finished pages in the cache
+                Map.entry("ZipActivity.java", 3))); // temporary outputs
         if (!found.equals(checked)) throw new AssertionError("Delete/rename calls changed.\n found   " + found + "\n checked " + checked);
         System.out.println("SAFETY CHECK PASSED");
     }

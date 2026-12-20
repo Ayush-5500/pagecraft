@@ -41,7 +41,9 @@ final class Images {
         BitmapFactory.Options d = new BitmapFactory.Options();
         d.inSampleSize = sample;
         Bitmap b = BitmapFactory.decodeFile(f.getPath(), d);
-        return b == null ? null : rotate(b, exifRotation(f));
+        if (b == null) return null;
+        float longest = Math.max(b.getWidth(), b.getHeight()), shortest = Math.min(b.getWidth(), b.getHeight());
+        return rotate(shrink(b, Math.round(Math.max(side, side * longest / shortest))), exifRotation(f));
     }
 
     /** Decodes a photo, upright, with its longest side at most maxSide pixels. */

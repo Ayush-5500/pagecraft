@@ -8,6 +8,7 @@
 |---|---|---|
 | *(no Internet)* | Not requested on purpose | Android blocks every network connection. No uploads, ads, analytics, crash reports or accounts. |
 | All files access (Android 11+), or storage (Android 8–10) | So Pagecraft's file list can show your documents and let you tick many at once, and so Duplicates can search folders | Optional. If you refuse, the phone's own file picker is used instead and Duplicates is unavailable. |
+| Camera | Only for the Scan tool, asked the first time you use it | Photos you scan stay on your phone. |
 | Biometric | Unlocks your signature and confirms deletes with your fingerprint, face or phone PIN | Android does the check. Pagecraft never sees your fingerprint or PIN. |
 
 There is no background service, alarm, start-at-boot receiver or notification. Pagecraft only runs while you have it open.
@@ -25,7 +26,7 @@ You can check all of this in [AndroidManifest.xml](AndroidManifest.xml).
 | Recycle bin | Hidden folder `.PagecraftBin` on your phone's storage | You. Hidden from galleries. It stays if you uninstall the app, so nothing in it is lost. |
 | Working copies while a tool is open | The app's cache | Deleted when you leave the screen |
 
-Your files are read only when you pick them or share them into Pagecraft, and only to do the job you chose.
+Your files are read only when you pick them, open them with Pagecraft or share them into it, and only to do the job you chose.
 
 ## Deleting files: the safety rules
 

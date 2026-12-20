@@ -4,7 +4,8 @@ Every version is on the [Releases](../../releases) page, with its APK. All are s
 
 | Version | Date | APK | Size |
 |---|---|---|---|
-| **6.1** (latest) | 2026-12-14 | Pagecraft-v6.1.apk | 281 KB |
+| **7.0** (latest) | 2026-12-21 | Pagecraft-v7.0.apk | 381 KB |
+| 6.1 | 2026-12-14 | Pagecraft-v6.1.apk | 281 KB |
 | 6.0 | 2026-12-14 | Pagecraft-v6.0.apk | 277 KB |
 | 5.3 | 2026-12-14 | Pagecraft-v5.3.apk | 233 KB |
 | 5.2 | 2026-12-14 | Pagecraft-v5.2.apk | 197 KB |
@@ -16,6 +17,15 @@ Every version is on the [Releases](../../releases) page, with its APK. All are s
 | 1.0 | 2026-12-13 | Pagecraft-v1.0.apk | 129 KB |
 
 The SHA-256 checksum of every APK is in [CHECKSUMS.txt](CHECKSUMS.txt), so you can check that a download wasn't changed.
+
+## 7.0: Scanner, reader, fill and write, and more
+- **Scan** paper with the camera: finds the page edges, straightens and cleans it, snaps by itself, and can split an open book into two pages.
+- **Read PDF:** zoom, night mode, search the whole file, reopens where you stopped.
+- **Fill & write:** fill forms, type, tick, date, highlight, underline, draw and add notes. **Black out** removes private details for good.
+- **Open with Pagecraft** from WhatsApp, Chrome, your file manager or any app.
+- **Many at once**, **Pages per sheet**, **Print**, **Excel to PDF**, **Photos in a PDF**, **Photo under a size**, **Resize photos**, **Remove location**, **ZIP files**.
+- Fixed: flickering pictures in Convert photos.
+- New camera permission, used only by Scan.
 
 ## 6.1: Recycle bin and "Replace original"
 - **Recycle bin:** files deleted in Duplicates, and originals you replace, wait in the bin. Restore never overwrites a file. Deleting for good asks twice. The bin is never emptied by itself.

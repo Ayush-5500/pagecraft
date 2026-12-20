@@ -7,12 +7,12 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
-/** One input file (a PDF or a photo) copied into the app's own storage. */
+/** One input file copied into the app's own storage. */
 final class Item {
     File file;
     final String name;
     final boolean pdf;
-    boolean office; // a Word or PowerPoint file
+    int kind; // Store.KIND_
     // shortcut: only known for files from Pagecraft's own file list; system-picker and shared files can't be replaced
     String source; // where the person's original is
     int pages = 1;
@@ -26,6 +26,7 @@ final class Item {
         this.file = file;
         this.name = name;
         this.pdf = pdf;
+        kind = pdf ? Store.KIND_PDF : Store.KIND_PHOTO;
     }
 
     String baseName() {
@@ -38,8 +39,8 @@ final class Item {
 
     static void put(Intent i, List<Item> items) {
         ArrayList<String> paths = new ArrayList<>(), names = new ArrayList<>(), sources = new ArrayList<>();
-        int[] pages = new int[items.size()];
-        boolean[] pdf = new boolean[items.size()], locked = new boolean[items.size()], office = new boolean[items.size()];
+        int[] pages = new int[items.size()], kinds = new int[items.size()];
+        boolean[] pdf = new boolean[items.size()], locked = new boolean[items.size()];
         for (int k = 0; k < items.size(); k++) {
             Item it = items.get(k);
             paths.add(it.file.getPath());
@@ -48,22 +49,22 @@ final class Item {
             pages[k] = it.pages;
             pdf[k] = it.pdf;
             locked[k] = it.wasLocked;
-            office[k] = it.office;
+            kinds[k] = it.kind;
         }
         i.putStringArrayListExtra("paths", paths);
         i.putStringArrayListExtra("names", names);
         i.putExtra("pages", pages);
         i.putExtra("pdf", pdf);
         i.putExtra("locked", locked);
-        i.putExtra("office", office);
+        i.putExtra("kinds", kinds);
         i.putStringArrayListExtra("sources", sources);
     }
 
     /** Items handed over by another screen, or null. */
     static List<Item> get(Intent i) {
         ArrayList<String> paths = i.getStringArrayListExtra("paths"), names = i.getStringArrayListExtra("names");
-        int[] pages = i.getIntArrayExtra("pages");
-        boolean[] pdf = i.getBooleanArrayExtra("pdf"), locked = i.getBooleanArrayExtra("locked"), office = i.getBooleanArrayExtra("office");
+        int[] pages = i.getIntArrayExtra("pages"), kinds = i.getIntArrayExtra("kinds");
+        boolean[] pdf = i.getBooleanArrayExtra("pdf"), locked = i.getBooleanArrayExtra("locked");
         if (paths == null || names == null || pages == null || pdf == null || locked == null) return null;
         ArrayList<String> sources = i.getStringArrayListExtra("sources");
         List<Item> out = new ArrayList<>();
@@ -73,7 +74,7 @@ final class Item {
             Item it = new Item(f, names.get(k), pdf[k]);
             it.pages = pages[k];
             it.wasLocked = locked[k];
-            it.office = office != null && office[k];
+            if (kinds != null) it.kind = kinds[k];
             it.source = sources == null ? null : sources.get(k);
             out.add(it);
         }

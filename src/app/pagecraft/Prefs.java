@@ -54,4 +54,25 @@ final class Prefs {
     /** Whether we already explained the "All files access" permission. */
     static boolean askedFiles(Context c) { return p(c).getBoolean("askedFiles", false); }
     static void setAskedFiles(Context c) { p(c).edit().putBoolean("askedFiles", true).apply(); }
+
+    /** Where reading stopped: page number plus how far down it, or 0. shortcut: known by name and page count, so a renamed file starts at the top. */
+    static float readingPlace(Context c, Item it) { return places(c).getFloat(it.name + "|" + it.pages, 0); }
+
+    static void setReadingPlace(Context c, Item it, float v) {
+        SharedPreferences p = places(c);
+        SharedPreferences.Editor e = p.edit();
+        if (p.getAll().size() > 1000) e.clear();
+        e.putFloat(it.name + "|" + it.pages, v).apply();
+    }
+
+    private static SharedPreferences places(Context c) { return c.getApplicationContext().getSharedPreferences("reading", Context.MODE_PRIVATE); }
+
+    static boolean night(Context c) { return p(c).getBoolean("night", false); }
+    static void setNight(Context c, boolean v) { p(c).edit().putBoolean("night", v).apply(); }
+
+    /** Scanner: snap by itself, and which way up an open book comes out (0 or 180). */
+    static boolean autoSnap(Context c) { return p(c).getBoolean("autoSnap", true); }
+    static void setAutoSnap(Context c, boolean v) { p(c).edit().putBoolean("autoSnap", v).apply(); }
+    static int bookTurn(Context c) { return p(c).getInt("bookTurn", 0); }
+    static void setBookTurn(Context c, int v) { p(c).edit().putInt("bookTurn", v).apply(); }
 }

@@ -114,7 +114,8 @@ public final class CombineActivity extends BaseActivity {
                 Bitmap ft = t;
                 Ui.MAIN.post(() -> {
                     it.thumbBase = ft;
-                    if (!isDestroyed()) refresh();
+                    ImageView iv = list.findViewWithTag(it); // only this row: rebuilding the list for each photo flickers
+                    if (iv != null && !isDestroyed()) showThumb(iv, it);
                 });
             }
         });
@@ -154,9 +155,8 @@ public final class CombineActivity extends BaseActivity {
         ImageView iv = new ImageView(this);
         iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
         iv.setBackground(Ui.round(this, Ui.BG, 6, Ui.LINE));
-        if (it.thumbBase != null) {
-            iv.setImageBitmap(it.pdf ? it.thumbBase : Images.transform(it.thumbBase.copy(Bitmap.Config.ARGB_8888, false), it.rotation, it.crop));
-        }
+        iv.setTag(it);
+        showThumb(iv, it);
         r.addView(iv, Ui.margins(this, Ui.dp(this, 48), Ui.dp(this, 60), 0, 8, 0, 8, 0));
 
         LinearLayout t = Ui.box(this, true);
@@ -190,6 +190,11 @@ public final class CombineActivity extends BaseActivity {
         bottom.setGravity(Gravity.END);
         r.addView(btns);
         return r;
+    }
+
+    private static void showThumb(ImageView iv, Item it) {
+        if (it.thumbBase == null) return;
+        iv.setImageBitmap(it.pdf ? it.thumbBase : Images.transform(it.thumbBase.copy(Bitmap.Config.ARGB_8888, false), it.rotation, it.crop));
     }
 
     private TextView small(String s, String desc, Runnable r, boolean enabled) {

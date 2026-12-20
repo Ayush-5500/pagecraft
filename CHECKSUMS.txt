@@ -11,6 +11,7 @@ ff118921033a98323434aa800ab671321888cabc1d9c04c8b4c17571a4ffb788 *Pagecraft-v4.1
 0e2e0237bae57dc2c79e9f1c0ace02d2cdeb5befaddbc204f1ea252f51a338a3 *Pagecraft-v5.3.apk
 1093290ab88b98684154ee21cc163a891a07da6cc18b14ee1eeadf7e44a6c0b0 *Pagecraft-v6.0.apk
 51432041f9c7086fa86f21880077d46462a9ac7d7c726450c30782f4d9da20bf *Pagecraft-v6.1.apk
+00654e393a397940bad9d2f31639968664bed7a51eb8e6349ba3932a1b1e81cc *Pagecraft-v7.0.apk
 
 All official APKs are signed by the same certificate (CN=Pagecraft).
 Certificate SHA-256: 4dc2ddc021ccc8b360623d5d031dd773bcb2ec06361c7a1cc21e9815d0d83891

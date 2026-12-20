@@ -59,10 +59,8 @@ public final class ShareProvider extends ContentProvider {
     }
 
     @Override public String getType(Uri uri) {
-        String n = uri.getLastPathSegment() == null ? "" : uri.getLastPathSegment().toLowerCase();
-        if (n.endsWith(".pdf")) return "application/pdf";
-        if (n.endsWith(".jpg") || n.endsWith(".jpeg")) return "image/jpeg";
-        return "application/octet-stream";
+        String m = uri.getLastPathSegment() == null ? "" : Store.mimeFor(uri.getLastPathSegment());
+        return m.isEmpty() ? "application/octet-stream" : m;
     }
 
     @Override public Uri insert(Uri uri, ContentValues values) { throw new UnsupportedOperationException(); }

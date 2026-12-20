@@ -48,6 +48,10 @@ Pagecraft was built by [Claude](https://claude.ai) (Claude Code) from the owner'
 
 > When I open Convert photos, the photos at the top flicker, like it's refreshing; when I scroll down it stops. Look into it. And give me suggestions to make the app better, but don't edit it yet.
 
+## Version 7.0: scanner, reader, open with Pagecraft
+
+> Fix the flickering images. Then I want "Open with Pagecraft" for anything I download from WhatsApp or any other app, a full PDF reader with page numbers and search, a camera scanner as good as Adobe's that snaps fast and splits a book into two pages, fill and write on PDFs, highlight and draw, and batch mode. Also black out, pages per sheet, print, extracting photos, photos under a size, passport resizing, removing location, Excel to PDF and ZIP. No watermark or OCR.
+
 ## This repository
 
 > Make a GitHub repository the same way as my other apps, with every version from 1 to 6.1 and its APK, photos, a video if possible, the code, the prompts, an FAQ, a README, the front end and back end, how it works, privacy and the deleting rules. Make a backup zip too, and keep the signing key safe for future updates.
